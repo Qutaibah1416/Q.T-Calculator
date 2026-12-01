@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الآلة الحاسبة</title>
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#1b2430; --muted:#6b7785;
+  --key:#e6eaef; --key-ink:#1b2430; --op:#1f6f6b; --op-ink:#ffffff;
+  --eq:#e0a030; --eq-ink:#1b2430; --clr:#c8473d; --clr-ink:#ffffff; --screen:#dfe8e6;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12171d; --panel:#1b232c; --ink:#eaf0f5; --muted:#8c99a8;
+    --key:#2a3541; --key-ink:#eaf0f5; --op:#2c8f89; --op-ink:#ffffff;
+    --eq:#e0a030; --eq-ink:#1b2430; --clr:#d9574c; --clr-ink:#ffffff; --screen:#0f1a1a;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12171d; --panel:#1b232c; --ink:#eaf0f5; --muted:#8c99a8;
+  --key:#2a3541; --key-ink:#eaf0f5; --op:#2c8f89; --op-ink:#ffffff;
+  --eq:#e0a030; --eq-ink:#1b2430; --clr:#d9574c; --clr-ink:#ffffff; --screen:#0f1a1a;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif;padding:16px}
+.calc{width:100%;max-width:360px;background:var(--panel);border-radius:22px;padding:16px;
+  box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.screen{background:var(--screen);border-radius:14px;padding:12px 14px;min-height:112px;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:4px;direction:ltr;text-align:right;overflow:hidden}
+.expr{font-size:15px;color:var(--muted);min-height:20px;word-break:break-all}
+.main{font-size:38px;font-weight:600;word-break:break-all;line-height:1.1}
+.rem{font-size:17px;color:var(--op);font-weight:600;direction:rtl;min-height:24px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px;direction:ltr}
+button{font:inherit;font-size:22px;font-weight:600;border:0;border-radius:14px;height:60px;cursor:pointer;
+  background:var(--key);color:var(--key-ink);transition:transform .08s}
+button:active{transform:scale(.95)}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+.op{background:var(--op);color:var(--op-ink)}
+.eq{background:var(--eq);color:var(--eq-ink)}
+.clr{background:var(--clr);color:var(--clr-ink)}
+.span2{grid-column:span 2}
+</style>
+</head>
+<body>
+<main class="calc">
+  <div class="screen" aria-live="polite">
+    <div class="expr" id="expr"></div>
+    <div class="main" id="main">0</div>
+    <div class="rem" id="rem"></div>
+  </div>
+  <div class="keys" id="keys">
+    <button class="clr" data-a="clear">C</button>
+    <button class="clr" data-a="back">⌫</button>
+    <button class="op" data-o="÷">÷</button>
+    <button class="op" data-o="×">×</button>
+    <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+    <button class="op" data-o="−">−</button>
+    <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+    <button class="op" data-o="+">+</button>
+    <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+    <button class="eq" data-a="eq" style="grid-row:span 2;height:auto">=</button>
+    <button class="span2" data-n="0">0</button><button data-n=".">.</button>
+  </div>
+</main>
+<script>
+let cur="0", prev=null, op=null, fresh=false;
+const $=id=>document.getElementById(id);
+const fmt=n=>String(+n.toFixed(10));
+
+function show(rem){
+  $("main").textContent=cur;
+  $("expr").textContent=(prev!==null&&op)?prev+" "+op:"";
+  $("rem").textContent=rem||"";
+}
+function calc(a,b,o){
+  if(o==="+")return {v:a+b};
+  if(o==="−")return {v:a-b};
+  if(o==="×")return {v:a*b};
+  if(b===0)return {err:"لا يمكن القسمة على صفر"};
+  const q=Math.trunc(a/b);
+  const r=+(a-q*b).toFixed(10);
+  return {v:q,r};
+}
+function press(n){
+  if(fresh){cur="0";fresh=false}
+  if(n==="."){ if(cur.includes("."))return; cur+="."; }
+  else cur=(cur==="0")?n:cur+n;
+  show();
+}
+function setOp(o){
+  if(op&&!fresh&&prev!==null){ if(!run(true))return; }
+  prev=cur; op=o; fresh=true; show();
+}
+function run(chain){
+  if(op===null||prev===null)return true;
+  const a=parseFloat(prev), b=parseFloat(cur);
+  const res=calc(a,b,op);
+  if(res.err){ cur="0";prev=null;op=null;fresh=true;show();$("rem").textContent=res.err;return false; }
+  const full=prev+" "+op+" "+cur+" =";
+  cur=fmt(res.v);
+  const hasRem=res.r!==undefined;
+  prev=null;op=null;fresh=true;
+  show(hasRem?"الباقي: "+fmt(res.r):"");
+  $("expr").textContent=full;
+  return true;
+}
+$("keys").addEventListener("click",e=>{
+  const t=e.target.closest("button"); if(!t)return;
+  if(t.dataset.n!==undefined)press(t.dataset.n);
+  else if(t.dataset.o)setOp(t.dataset.o);
+  else if(t.dataset.a==="eq")run(false);
+  else if(t.dataset.a==="clear"){cur="0";prev=null;op=null;fresh=false;show();}
+  else if(t.dataset.a==="back"){ if(fresh)return; cur=cur.length>1?cur.slice(0,-1):"0"; show(); }
+});
+</script>
+</body>
+</html>
